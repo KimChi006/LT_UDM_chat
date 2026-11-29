@@ -58,10 +58,10 @@ Mở PowerShell tại thư mục gốc repo (`LT_UDM_chat`).
    **Bạn bè**.
 
 Nút **Ghi âm** ghi thành tệp WAV rồi gửi vào cuộc trò chuyện. Ảnh có hình xem
-trước ngay trong khung chat; video MP4 H.264 có âm thanh AAC phát trong ứng
-dụng, nháy đúp video để phóng to toàn màn hình; bản ghi âm WAV có thể phát
-trực tiếp. Một số định dạng video khác có thể không được bộ giải mã tích hợp
-hỗ trợ. Tệp media có nút tải bản sao xuống máy. Tin nhắn hiển thị trạng thái
+trước ngay trong khung chat. Video mở bằng trình phát mặc định của hệ điều hành
+để tận dụng bộ giải mã và tăng tốc phần cứng; bản ghi âm WAV có thể phát trực
+tiếp với thanh tiến trình và tổng thời lượng. Tệp media có nút tải bản sao
+xuống máy. Tin nhắn hiển thị trạng thái
 **Đã gửi**, **Đã nhận** hoặc **Đã đọc** khi phía nhận gửi xác nhận.
 
 `localhost` chỉ dùng khi ứng dụng và server chạy trên cùng máy. Giao thức hiện
@@ -104,6 +104,10 @@ Server phải đang chạy và cần có ít nhất hai tài khoản. Trong ứn
 **Tạo nhóm**, nhập tên rồi chọn thành viên. Nhóm sẽ hiện ở mục **Nhóm** trong
 thanh bên trái; chọn nhóm để mở tin nhắn ở khung bên phải. Nhóm được lưu trong
 `ChatApp\data\groups.json`.
+
+Trong cửa sổ chat nhóm, nút **⋮** ở đầu cửa sổ ẩn hoặc hiện danh sách thành
+viên ở bên phải. Trưởng nhóm có thể mở menu **⋮** cạnh thành viên để xóa người
+đó khỏi nhóm; thành viên thường có tùy chọn **Rời khỏi nhóm** cạnh tên của mình.
 
 Có thể chạy công cụ nhóm cũ bằng:
 

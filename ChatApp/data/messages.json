@@ -285,5 +285,79 @@
     "groupId": "27f50741-5a09-44fe-9692-617bd73b019c",
     "messageId": "c8bd75e1-7dd5-436b-b29b-d941c4d8a593",
     "deliveryStatus": "Đã đọc"
+  },
+  {
+    "type": "GROUP_MESSAGE",
+    "sender": "0123456789",
+    "senderName": "kim",
+    "content": "hi",
+    "time": "2026-11-29 20:21:32",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "messageId": "e72af8c0-4ebe-4ffc-86ed-4f39ba9022ea",
+    "deliveryStatus": "Đã đọc"
+  },
+  {
+    "type": "GROUP_MESSAGE",
+    "sender": "0254631578",
+    "senderName": "chi",
+    "content": "chi",
+    "time": "2026-11-29 20:21:36",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "messageId": "4ad9afa9-4a0d-48f6-9b1f-95a4506d8ccf",
+    "deliveryStatus": "Đã đọc"
+  },
+  {
+    "type": "SOUND",
+    "sender": "0123456789",
+    "content": "ghi-am-30f904e7-4dcc-4b99-9f46-ca30ff802613.wav",
+    "time": "2026-11-29 20:41:25",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "filepath": "media\\sounds\\ghi-am-30f904e7-4dcc-4b99-9f46-ca30ff802613.wav",
+    "transferId": "6e8ab480-8e90-4434-891e-1c6cd7781ba0"
+  },
+  {
+    "type": "IMAGE",
+    "sender": "0123456789",
+    "content": "Hình 3.png",
+    "time": "2026-11-29 20:57:08",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "filepath": "D:\\12_python\\project\\results\\Hình 3.png",
+    "transferId": "0d9f2c90-c586-4fc5-aa47-4d3edd378069"
+  },
+  {
+    "type": "GROUP_MESSAGE",
+    "sender": "0123456789",
+    "senderName": "kim",
+    "content": "😏",
+    "time": "2026-11-29 20:57:14",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "messageId": "85b02545-0a5a-4b3b-bc71-e0381a4ad711"
+  },
+  {
+    "type": "FILE",
+    "sender": "0123456789",
+    "content": "requirements.docx",
+    "time": "2026-11-29 20:57:26",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "filepath": "D:\\12_python\\project\\requirements.docx",
+    "transferId": "733c27b5-3c4a-444b-a38e-59c0c01b16e0"
+  },
+  {
+    "type": "VIDEO",
+    "sender": "0123456789",
+    "content": "1128 (2)(1).mp4",
+    "time": "2026-11-29 20:57:54",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "filepath": "D:\\CapCut\\1128 (2)(1).mp4",
+    "transferId": "a7b126fb-1a26-4bb8-b754-32f29abc5771"
+  },
+  {
+    "type": "VIDEO",
+    "sender": "0123456789",
+    "content": "1128 (2)(1).mp4",
+    "time": "2026-11-29 20:58:05",
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "filepath": "D:\\CapCut\\1128 (2)(1).mp4",
+    "transferId": "0da6c08d-e3ec-4904-8fa5-d3c9c15d4f45"
   }
 ]

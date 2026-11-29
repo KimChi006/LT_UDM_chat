@@ -7,5 +7,13 @@
       "chi",
       "hoa"
     ]
+  },
+  {
+    "groupId": "05072f08-190c-4731-b359-92a0bfdc7b4a",
+    "groupName": "test",
+    "creator": "0123456789",
+    "members": [
+      "0123456789"
+    ]
   }
 ]

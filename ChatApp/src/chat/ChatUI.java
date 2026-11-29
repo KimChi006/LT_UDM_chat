@@ -194,7 +194,6 @@ public class ChatUI extends JPanel implements MessageListener.PacketHandler {
         clientSocket = new ClientSocket(serverHost, 8080);
 
         if (!clientSocket.connect()) {
-            appendMessage("Không thể kết nối máy chủ.");
             sendButton.setEnabled(false);
             messageField.setEnabled(false);
             attachButton.setEnabled(false);
@@ -233,7 +232,6 @@ public class ChatUI extends JPanel implements MessageListener.PacketHandler {
         attachButton.setEnabled(true);
         emojiButton.setEnabled(true);
         recordButton.setEnabled(true);
-        appendMessage("Đã kết nối máy chủ.");
     }
 
     private void chooseAndSendMedia() {
@@ -253,7 +251,6 @@ public class ChatUI extends JPanel implements MessageListener.PacketHandler {
                 recorder.start();
                 audioRecorder = recorder;
                 recordButton.setText("Dừng ghi");
-                appendMessage("Đang ghi âm...");
             } catch (Exception exception) {
                 JOptionPane.showMessageDialog(this,
                         "Không thể bắt đầu ghi âm. Hãy kiểm tra micro.\n"
@@ -324,7 +321,6 @@ public class ChatUI extends JPanel implements MessageListener.PacketHandler {
         }
 
         if (clientSocket == null || !clientSocket.isConnected()) {
-            appendMessage("Chưa kết nối máy chủ.");
             return;
         }
 
@@ -403,7 +399,6 @@ public class ChatUI extends JPanel implements MessageListener.PacketHandler {
     @Override
     public void onDisconnected() {
         SwingUtilities.invokeLater(() -> {
-            appendMessage("Đã mất kết nối máy chủ.");
             sendButton.setEnabled(false);
             messageField.setEnabled(false);
             attachButton.setEnabled(false);

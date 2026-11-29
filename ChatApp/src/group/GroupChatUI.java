@@ -11,6 +11,7 @@ import media.MediaAttachmentView;
 import media.MediaManager;
 import model.PacketType;
 import status.StatusManager;
+import storage.GroupStorage;
 import ui.AppTheme;
 
 import javax.swing.*;
@@ -51,6 +52,10 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
     private EmojiPickerPopup emojiPicker;
     private JLabel statusLabel;
     private JPanel memberListPanel;
+    private JPanel membersContent;
+    private JLabel membersHeading;
+    private JButton memberMenuButton;
+    private boolean membersVisible = true;
     private AudioRecorder audioRecorder;
     private JFrame standaloneFrame;
     private Window focusWindow;
@@ -80,7 +85,6 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
                 recorder.start();
                 audioRecorder = recorder;
                 recordButton.setText("Dừng ghi");
-                appendMessage("Đang ghi âm...");
             } catch (Exception exception) {
                 JOptionPane.showMessageDialog(this,
                         "Không thể bắt đầu ghi âm. Hãy kiểm tra micro.\n"
@@ -153,7 +157,7 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 18));
         titleLabel.setForeground(AppTheme.TEXT);
 
-        statusLabel = new JLabel("Mất kết nối");
+        statusLabel = new JLabel(group.getMemberCount() + " thành viên");
         statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         statusLabel.setForeground(AppTheme.MUTED);
 
@@ -163,18 +167,39 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         heading.add(statusLabel);
         headerPanel.add(heading, BorderLayout.CENTER);
 
+        memberMenuButton = new JButton("...");
+        memberMenuButton.setToolTipText("Thông tin nhóm");
+        memberMenuButton.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        memberMenuButton.setForeground(AppTheme.TEXT);
+        memberMenuButton.setBackground(AppTheme.SURFACE);
+        memberMenuButton.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        memberMenuButton.setFocusPainted(false);
+        memberMenuButton.setContentAreaFilled(false);
+        memberMenuButton.setCursor(java.awt.Cursor.getPredefinedCursor(
+                java.awt.Cursor.HAND_CURSOR));
+        memberMenuButton.addActionListener(event ->
+                setMembersVisible(!membersVisible));
+        headerPanel.add(memberMenuButton, BorderLayout.EAST);
+
         add(headerPanel, BorderLayout.NORTH);
 
-        chatArea = new JTextPane();
+        chatArea = new JTextPane() {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return true;
+            }
+        };
         AppTheme.styleChatPane(chatArea);
 
         JScrollPane chatScroll = new JScrollPane(chatArea);
         chatScroll.setBorder(BorderFactory.createEmptyBorder());
+        chatScroll.setHorizontalScrollBarPolicy(
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         chatScroll.getViewport().setBackground(AppTheme.BACKGROUND);
 
-        JPanel membersContent = new JPanel(new BorderLayout());
+        membersContent = new JPanel(new BorderLayout());
         membersContent.setBackground(AppTheme.SURFACE);
-        JLabel membersHeading = new JLabel("Thành viên · " + group.getMemberCount());
+        membersHeading = new JLabel("Thành viên · " + group.getMemberCount());
         membersHeading.setFont(new Font("Segoe UI", Font.BOLD, 14));
         membersHeading.setForeground(AppTheme.TEXT);
         membersHeading.setBorder(BorderFactory.createEmptyBorder(14, 12, 10, 12));
@@ -185,11 +210,11 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         membersContent.add(new JScrollPane(memberListPanel), BorderLayout.CENTER);
         refreshGroupMembers();
 
-        membersContent.setPreferredSize(new Dimension(210, 0));
+        membersContent.setPreferredSize(new Dimension(250, 0));
         membersContent.setBorder(BorderFactory.createMatteBorder(
-                0, 0, 0, 1, AppTheme.BORDER));
+                0, 1, 0, 0, AppTheme.BORDER));
 
-        add(membersContent, BorderLayout.WEST);
+        add(membersContent, BorderLayout.EAST);
 
         JPanel inputPanel = new JPanel(new BorderLayout(5, 5));
         inputPanel.setBackground(AppTheme.SURFACE);
@@ -288,7 +313,6 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         clientSocket = new ClientSocket(serverHost, 8080);
 
         if (!clientSocket.connect()) {
-            appendMessage("Không thể kết nối máy chủ.");
             setConnectedUI(false);
             return;
         }
@@ -322,8 +346,6 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         markHistoryAsRead();
         attachButton.setEnabled(true);
 
-        statusLabel.setText("Đã kết nối");
-        appendMessage("Đã kết nối máy chủ.");
     }
 
     private void chooseAndSendMedia() {
@@ -382,7 +404,6 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         }
 
         if (clientSocket == null || !clientSocket.isConnected()) {
-            appendMessage("Chưa kết nối máy chủ.");
             return;
         }
 
@@ -413,6 +434,24 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         Map<String, String> fields = chat.ChatPacketParser.parse(packet);
         String packetType = fields.get("type");
         if (packetType != null && packetType.startsWith("CALL_")) {
+            return;
+        }
+        if ("GROUP_MEMBER_REMOVED".equals(packetType)
+                && group.getGroupId().equals(fields.get("groupId"))
+                && group.getCreator() != null
+                && group.getCreator().equalsIgnoreCase(fields.get("sender"))) {
+            String removed = fields.get("removed");
+            if (removed != null) {
+                new GroupStorage().removeMember(group.getGroupId(), removed);
+                group.removeMember(removed);
+                SwingUtilities.invokeLater(() -> {
+                    refreshGroupMembers();
+                    if (removed.equalsIgnoreCase(username)) {
+                        setConnectedUI(false);
+                        messageField.setText("");
+                    }
+                });
+            }
             return;
         }
         if (mediaManager != null && mediaManager.handlePacket(packet, group.getGroupId())) {
@@ -468,8 +507,6 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
     @Override
     public void onDisconnected() {
         SwingUtilities.invokeLater(() -> {
-            statusLabel.setText("Mất kết nối");
-            appendMessage("Đã mất kết nối máy chủ.");
             setConnectedUI(false);
         });
     }
@@ -501,10 +538,6 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
             String senderName = message.getSenderName() == null
                     ? displayName(message.getSender()) : message.getSenderName();
             String content = message.getContent();
-            if (message.getFilepath() != null
-                    && !message.getFilepath().trim().isEmpty()) {
-                content = "Tệp: " + content;
-            }
             appendGroupMessage(message.getSender(), senderName,
                     content, message.getTime());
             if (username.equalsIgnoreCase(message.getSender())
@@ -583,8 +616,6 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
     }
 
     private void appendMediaMessage(FileInfo info) {
-        appendMessage(displayName(info.getSender()) + " ["
-                + info.getTime() + "]:");
         StyledDocument document = chatArea.getStyledDocument();
         int offset = document.getLength();
         SimpleAttributeSet attributes = new SimpleAttributeSet();
@@ -720,6 +751,10 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
         if (memberListPanel == null) {
             return;
         }
+        if (membersHeading != null) {
+            membersHeading.setText("Thành viên · " + group.getMemberCount());
+        }
+        statusLabel.setText(group.getMemberCount() + " thành viên");
         memberListPanel.removeAll();
         memberListPanel.add(createSectionLabel("NGƯỜI TẠO"));
         memberListPanel.add(createMemberRow(group.getCreator(), true));
@@ -734,27 +769,128 @@ public class GroupChatUI extends JPanel implements MessageListener.PacketHandler
     }
 
     private JLabel createSectionLabel(String text) {
-        JLabel label = new JLabel(text);
+        JLabel label = new JLabel(text, SwingConstants.CENTER);
         label.setFont(new Font("Segoe UI", Font.BOLD, 10));
         label.setForeground(AppTheme.MUTED);
         label.setBorder(BorderFactory.createEmptyBorder(12, 12, 5, 8));
+        label.setAlignmentX(Component.CENTER_ALIGNMENT);
+        label.setMaximumSize(new Dimension(Integer.MAX_VALUE,
+                label.getPreferredSize().height));
         return label;
     }
 
     private JPanel createMemberRow(String identity, boolean creator) {
         JPanel row = new JPanel(new BorderLayout(8, 0));
         row.setOpaque(false);
-        row.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 8));
+        row.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 8));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
         boolean online = "ONLINE".equals(StatusManager.getInstance().getStatus(identity));
         JLabel indicator = new JLabel("●");
         indicator.setForeground(online ? new Color(0x22C55E) : new Color(0x8A929E));
+        indicator.setFont(new Font("Segoe UI", Font.PLAIN, 10));
         JLabel name = new JLabel(displayName(identity)
                 + (creator ? " · Trưởng nhóm" : ""));
         name.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         name.setForeground(AppTheme.TEXT);
-        row.add(indicator, BorderLayout.WEST);
-        row.add(name, BorderLayout.CENTER);
+        JPanel identityPanel = new JPanel(new BorderLayout(7, 0));
+        identityPanel.setOpaque(false);
+        identityPanel.add(indicator, BorderLayout.WEST);
+        identityPanel.add(name, BorderLayout.CENTER);
+        row.add(identityPanel, BorderLayout.CENTER);
+
+        JButton more = new JButton("...");
+        more.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        more.setForeground(AppTheme.MUTED);
+        more.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
+        more.setContentAreaFilled(false);
+        more.setFocusPainted(false);
+        more.setCursor(java.awt.Cursor.getPredefinedCursor(
+                java.awt.Cursor.HAND_CURSOR));
+        more.setToolTipText("Tùy chọn thành viên");
+        JPopupMenu menu = new JPopupMenu();
+        if (creator) {
+            JMenuItem owner = new JMenuItem("Trưởng nhóm");
+            owner.setEnabled(false);
+            menu.add(owner);
+        } else if (username.equalsIgnoreCase(group.getCreator())) {
+            JMenuItem remove = new JMenuItem("Xóa khỏi nhóm");
+            remove.addActionListener(event -> removeMember(identity));
+            menu.add(remove);
+        } else if (username.equalsIgnoreCase(identity)) {
+            JMenuItem leave = new JMenuItem("Rời khỏi nhóm");
+            leave.addActionListener(event -> leaveGroup());
+            menu.add(leave);
+        }
+        more.addActionListener(event -> menu.show(more, 0, more.getHeight()));
+        row.add(more, BorderLayout.EAST);
         return row;
+    }
+
+    private void setMembersVisible(boolean visible) {
+        membersVisible = visible;
+        if (membersContent != null) {
+            membersContent.setVisible(visible);
+            revalidate();
+            repaint();
+        }
+    }
+
+    private void removeMember(String identity) {
+        if (!username.equalsIgnoreCase(group.getCreator())
+                || identity == null
+                || identity.equalsIgnoreCase(group.getCreator())) {
+            return;
+        }
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Xóa " + displayName(identity) + " khỏi nhóm?",
+                "Xóa thành viên",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+        if (!new GroupStorage().removeMember(group.getGroupId(), identity)) {
+            JOptionPane.showMessageDialog(this,
+                    "Không thể cập nhật danh sách thành viên.",
+                    "Lỗi nhóm",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        group.removeMember(identity);
+        refreshGroupMembers();
+        broadcastMemberRemoval(identity);
+    }
+
+    private void leaveGroup() {
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc muốn rời khỏi nhóm này?",
+                "Rời nhóm",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+        if (!new GroupStorage().removeMember(group.getGroupId(), username)) {
+            JOptionPane.showMessageDialog(this,
+                    "Không thể rời khỏi nhóm.",
+                    "Lỗi nhóm",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        group.removeMember(username);
+        broadcastMemberRemoval(username);
+        setConnectedUI(false);
+        refreshGroupMembers();
+    }
+
+    private void broadcastMemberRemoval(String removed) {
+        if (clientSocket == null || !clientSocket.isConnected()) {
+            return;
+        }
+        clientSocket.sendPacket("{\"type\":\"GROUP_MEMBER_REMOVED\","
+                + "\"sender\":\"" + escapeJson(username) + "\","
+                + "\"removed\":\"" + escapeJson(removed) + "\","
+                + "\"groupId\":\"" + escapeJson(group.getGroupId()) + "\"}");
     }
 
     private String escapeJson(String value) {

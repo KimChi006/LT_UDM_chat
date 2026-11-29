@@ -31,6 +31,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.KeyStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -38,11 +39,14 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Image;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
+import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -65,7 +69,8 @@ public final class MediaAttachmentView extends JPanel {
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(AppTheme.BORDER),
                 BorderFactory.createEmptyBorder(8, 8, 8, 8)));
-        setMaximumSize(new Dimension(380, 420));
+        int maxWidth = info.getType() == PacketType.SOUND ? 320 : 380;
+        setMaximumSize(new Dimension(maxWidth, 420));
 
         audioPlayer = info.getType() == PacketType.SOUND
                 ? new AudioPlayer(info.getFile()) : null;
@@ -77,36 +82,38 @@ public final class MediaAttachmentView extends JPanel {
             add(createImagePreview(parent, info), BorderLayout.CENTER);
         } else if (videoPlayer != null) {
             add(videoPlayer, BorderLayout.CENTER);
-        } else {
-            JLabel fileIcon = new JLabel("TỆP", SwingConstants.CENTER);
-            fileIcon.setFont(new Font("Segoe UI", Font.BOLD, 24));
-            fileIcon.setForeground(AppTheme.PRIMARY);
-            fileIcon.setPreferredSize(new Dimension(100, 54));
-            add(fileIcon, BorderLayout.CENTER);
         }
 
         JPanel footer = new JPanel(new BorderLayout(10, 0));
         footer.setOpaque(false);
         JPanel details = new JPanel(new BorderLayout(0, 3));
         details.setOpaque(false);
-        JLabel filename = new JLabel(info.getFilename());
+        boolean voiceMessage = info.getType() == PacketType.SOUND;
+        JLabel filename = new JLabel(voiceMessage
+                ? "Tin nhắn thoại" : info.getFilename());
         filename.setFont(new Font("Segoe UI", Font.BOLD, 12));
         filename.setForeground(AppTheme.TEXT);
-        filename.setToolTipText(info.getFilename());
-        JLabel metadata = new JLabel(info.getTypeDisplayName() + " · "
-                + info.getReadableSize());
-        metadata.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        metadata.setForeground(AppTheme.MUTED);
+        if (!voiceMessage) {
+            filename.setToolTipText(info.getFilename());
+        }
         details.add(filename, BorderLayout.NORTH);
-        details.add(metadata, BorderLayout.SOUTH);
+        if (info.getType() != PacketType.FILE) {
+            JLabel metadata = new JLabel(info.getTypeDisplayName() + " · "
+                    + info.getReadableSize());
+            metadata.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+            metadata.setForeground(AppTheme.MUTED);
+            details.add(metadata, BorderLayout.SOUTH);
+        }
         footer.add(details, BorderLayout.CENTER);
 
-        JButton download = new JButton("↓ Tải xuống");
-        download.setEnabled(info.getFile() != null && info.getFile().isFile());
-        download.setToolTipText("Lưu bản sao vào thư mục đã chọn");
-        download.addActionListener(event -> MediaManager.downloadMedia(parent, info));
-        AppTheme.styleButton(download, false);
-        footer.add(download, BorderLayout.EAST);
+        if (!voiceMessage) {
+            JButton download = new JButton("↓ Tải xuống");
+            download.setEnabled(info.getFile() != null && info.getFile().isFile());
+            download.setToolTipText("Lưu bản sao vào thư mục đã chọn");
+            download.addActionListener(event -> MediaManager.downloadMedia(parent, info));
+            AppTheme.styleButton(download, false);
+            footer.add(download, BorderLayout.EAST);
+        }
         add(footer, BorderLayout.SOUTH);
 
         addHierarchyListener(event -> {
@@ -150,18 +157,86 @@ public final class MediaAttachmentView extends JPanel {
     private static final class AudioPlayer extends JPanel {
 
         private final File file;
-        private final JButton playButton = new JButton("Nghe");
+        private final JButton playButton = new JButton(">");
+        private final JLabel positionLabel = new JLabel("0:00");
+        private final JLabel durationLabel = new JLabel("0:00");
         private Clip clip;
+        private Timer timer;
 
         private AudioPlayer(File file) {
-            super(new BorderLayout());
+            super(new BorderLayout(8, 0));
             this.file = file;
             setOpaque(false);
-            setPreferredSize(new Dimension(260, 54));
-            playButton.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+            setPreferredSize(new Dimension(260, 64));
+            playButton.setFont(new Font("Segoe UI", Font.BOLD, 16));
+            playButton.setPreferredSize(new Dimension(44, 44));
             AppTheme.styleButton(playButton, false);
             playButton.addActionListener(event -> togglePlayback());
-            add(playButton, BorderLayout.CENTER);
+            add(playButton, BorderLayout.WEST);
+
+            JPanel timeline = new JPanel(new BorderLayout(6, 2));
+            timeline.setOpaque(false);
+            JPanel labels = new JPanel(new BorderLayout());
+            labels.setOpaque(false);
+            positionLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+            positionLabel.setForeground(AppTheme.MUTED);
+            durationLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+            durationLabel.setForeground(AppTheme.MUTED);
+            labels.add(positionLabel, BorderLayout.WEST);
+            labels.add(durationLabel, BorderLayout.EAST);
+
+            javax.swing.JProgressBar progress = new javax.swing.JProgressBar(0, 100);
+            progress.setStringPainted(false);
+            progress.setBorderPainted(false);
+            progress.setPreferredSize(new Dimension(180, 5));
+            progress.setForeground(AppTheme.PRIMARY);
+            progress.setBackground(new Color(0xDCE4EF));
+            timeline.add(progress, BorderLayout.CENTER);
+            timeline.add(labels, BorderLayout.SOUTH);
+            add(timeline, BorderLayout.CENTER);
+
+            timer = new Timer(200, event -> {
+                if (clip == null) {
+                    progress.setValue(0);
+                    positionLabel.setText("0:00");
+                    return;
+                }
+                long length = clip.getFrameLength();
+                int value = length == 0 ? 0
+                        : (int) Math.min(100,
+                        Math.round(100.0 * clip.getFramePosition() / length));
+                progress.setValue(value);
+                positionLabel.setText(formatDuration(
+                        clip.getMicrosecondPosition() / 1_000_000L));
+            });
+            loadDuration();
+        }
+
+        private void loadDuration() {
+            if (file == null || !file.isFile()) {
+                durationLabel.setText("--:--");
+                return;
+            }
+            try (javax.sound.sampled.AudioInputStream stream =
+                         AudioSystem.getAudioInputStream(file)) {
+                float frameRate = stream.getFormat().getFrameRate();
+                long frames = stream.getFrameLength();
+                if (frameRate <= 0 || frames < 0) {
+                    durationLabel.setText("--:--");
+                    return;
+                }
+                durationLabel.setText(formatDuration((long) (frames / frameRate)));
+            } catch (UnsupportedAudioFileException | IOException exception) {
+                durationLabel.setText("--:--");
+                System.err.println("Cannot read voice message duration: "
+                        + exception.getMessage());
+            }
+        }
+
+        private static String formatDuration(long seconds) {
+            long minutes = seconds / 60;
+            long remaining = seconds % 60;
+            return minutes + ":" + (remaining < 10 ? "0" : "") + remaining;
         }
 
         private void togglePlayback() {
@@ -190,20 +265,32 @@ public final class MediaAttachmentView extends JPanel {
                                 && clip.getFramePosition() >= clip.getFrameLength()) {
                             SwingUtilities.invokeLater(() -> {
                                 clip.setFramePosition(0);
-                                playButton.setText("Nghe");
+                                playButton.setText(">");
+                                positionLabel.setText("0:00");
+                                if (timer != null) {
+                                    timer.stop();
+                                }
                             });
                         }
                     });
+                    durationLabel.setText(formatDuration(
+                            clip.getMicrosecondLength() / 1_000_000L));
                 }
                 if (clip.isRunning()) {
                     clip.stop();
-                    playButton.setText("Nghe tiếp");
+                    playButton.setText(">");
+                    if (timer != null) {
+                        timer.stop();
+                    }
                 } else {
                     if (clip.getFramePosition() >= clip.getFrameLength()) {
                         clip.setFramePosition(0);
                     }
                     clip.start();
-                    playButton.setText("Tạm dừng");
+                    playButton.setText("||");
+                    if (timer != null) {
+                        timer.start();
+                    }
                 }
             } catch (LineUnavailableException | UnsupportedAudioFileException
                      | IOException exception) {
@@ -215,6 +302,9 @@ public final class MediaAttachmentView extends JPanel {
         }
 
         private void close() {
+            if (timer != null) {
+                timer.stop();
+            }
             if (clip != null) {
                 if (clip.isOpen()) {
                     if (clip.isRunning()) {
@@ -252,10 +342,12 @@ public final class MediaAttachmentView extends JPanel {
         private volatile boolean audioStarted;
         private volatile boolean audioErrorShown;
         private volatile long audioGeneration;
+        private volatile long nextFrameDeadlineNanos;
         private volatile SourceDataLine audioOutput;
         private volatile MP4Demuxer audioDemuxer;
         private volatile JDialog fullscreenDialog;
         private volatile JLabel fullscreenScreen;
+        private volatile Image lastSourceFrame;
         private SeekableByteChannel channel;
         private FrameGrab frameGrab;
 
@@ -279,6 +371,8 @@ public final class MediaAttachmentView extends JPanel {
                 public void mouseClicked(java.awt.event.MouseEvent event) {
                     if (event.getClickCount() == 2) {
                         showFullscreen();
+                    } else {
+                        togglePlayback();
                     }
                 }
             });
@@ -309,6 +403,7 @@ public final class MediaAttachmentView extends JPanel {
                 stopAudioTrack();
             }
             playing = true;
+            nextFrameDeadlineNanos = System.nanoTime();
             playButton.setText("Tạm dừng");
             synchronized (playbackLock) {
                 playbackLock.notifyAll();
@@ -344,10 +439,23 @@ public final class MediaAttachmentView extends JPanel {
                 }
                 Image image = AWTUtil.toBufferedImage(
                         frame.getPicture(), frame.getOrientation());
-                SwingUtilities.invokeLater(() -> showFrame(image));
-                long delay = Math.max(1L,
-                        Math.round(Math.max(frame.getDuration(), 1.0 / 30.0) * 1000));
-                decoder.schedule(this::decodeNextFrame, delay, TimeUnit.MILLISECONDS);
+                int targetWidth = Math.max(screen.getWidth(),
+                        screen.getPreferredSize().width);
+                int targetHeight = Math.max(screen.getHeight(),
+                        screen.getPreferredSize().height);
+                Image displayImage = scaleToFit(image, targetWidth, targetHeight);
+                SwingUtilities.invokeLater(() -> showFrame(displayImage, image));
+                long frameDuration = Math.max(1L,
+                        Math.round(Math.max(frame.getDuration(), 1.0 / 30.0)
+                                * 1_000_000_000L));
+                nextFrameDeadlineNanos += frameDuration;
+                long delay = nextFrameDeadlineNanos - System.nanoTime();
+                if (delay < -frameDuration) {
+                    nextFrameDeadlineNanos = System.nanoTime();
+                    delay = 0;
+                }
+                decoder.schedule(this::decodeNextFrame,
+                        Math.max(0L, delay), TimeUnit.NANOSECONDS);
             } catch (IOException | JCodecException | RuntimeException exception) {
                 playing = false;
                 closeSource();
@@ -539,17 +647,17 @@ public final class MediaAttachmentView extends JPanel {
             }
         }
 
-        private void showFrame(Image image) {
+        private void showFrame(Image displayImage, Image sourceImage) {
             if (closed) {
                 return;
             }
+            lastSourceFrame = sourceImage;
             screen.setText("");
-            screen.setIcon(new javax.swing.ImageIcon(scaleToFit(
-                    image, screen.getWidth(), screen.getHeight())));
+            screen.setIcon(new javax.swing.ImageIcon(displayImage));
             JLabel expanded = fullscreenScreen;
             if (expanded != null) {
                 expanded.setIcon(new javax.swing.ImageIcon(scaleToFit(
-                        image, expanded.getWidth(), expanded.getHeight())));
+                        sourceImage, expanded.getWidth(), expanded.getHeight())));
             }
         }
 
@@ -582,8 +690,11 @@ public final class MediaAttachmentView extends JPanel {
             fullscreenDialog = dialog;
             dialog.setVisible(true);
             dialog.requestFocus();
-            if (screen.getIcon() instanceof javax.swing.ImageIcon) {
-                showFrame(((javax.swing.ImageIcon) screen.getIcon()).getImage());
+            Image currentFrame = lastSourceFrame;
+            if (currentFrame != null) {
+                expanded.setIcon(new javax.swing.ImageIcon(scaleToFit(
+                        currentFrame,
+                        expanded.getWidth(), expanded.getHeight())));
             }
         }
 
@@ -626,8 +737,14 @@ public final class MediaAttachmentView extends JPanel {
                     (double) targetHeight / image.getHeight(null));
             int scaledWidth = Math.max(1, (int) (image.getWidth(null) * ratio));
             int scaledHeight = Math.max(1, (int) (image.getHeight(null) * ratio));
-            return image.getScaledInstance(
-                    scaledWidth, scaledHeight, Image.SCALE_SMOOTH);
+            BufferedImage scaled = new BufferedImage(scaledWidth, scaledHeight,
+                    BufferedImage.TYPE_INT_RGB);
+            Graphics2D graphics = scaled.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            graphics.drawImage(image, 0, 0, scaledWidth, scaledHeight, null);
+            graphics.dispose();
+            return scaled;
         }
     }
 }

@@ -285,7 +285,8 @@ public class MediaManager {
 
     /**
      * Opens a received item: images are shown in a preview window,
-     * other media is opened with the default program of the system.
+     * videos and sounds get an in-app control, and other files use the
+     * default program of the system.
      */
     public static void openMedia(Component parent, FileInfo info) {
         if (info == null || info.getFile() == null || !info.getFile().exists()) {

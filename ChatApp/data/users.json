@@ -10,5 +10,11 @@
     "phoneNumber": "1234567895",
     "password": "123456",
     "status": "OFFLINE"
+  },
+  {
+    "username": "kim",
+    "phoneNumber": "0123456789",
+    "password": "123456",
+    "status": "OFFLINE"
   }
 ]
